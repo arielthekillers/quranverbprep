@@ -53,17 +53,22 @@ if (!function_exists('fetch_ayah_from_api')) {
     function fetch_ayah_from_api(int $surat, int $ayat, string $translation = 'id.indonesian'): array
     {
         $fetchJson = static function (string $url): ?array {
-            $ch = curl_init();
-            curl_setopt($ch, CURLOPT_URL, $url);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 5);
-            $response = curl_exec($ch);
-            $err = curl_errno($ch);
-            curl_close($ch);
-            if ($err !== 0 || $response === false) {
-                return null;
+            if (function_exists('curl_init')) {
+                $ch = curl_init();
+                curl_setopt($ch, CURLOPT_URL, $url);
+                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                curl_setopt($ch, CURLOPT_TIMEOUT, 5);
+                $response = curl_exec($ch);
+                $err = curl_errno($ch);
+                curl_close($ch);
+                if ($err !== 0 || $response === false) {
+                    return null;
+                }
+                return json_decode($response, true);
             }
-            return json_decode($response, true);
+            $ctx = stream_context_create(['http' => ['timeout' => 5]]);
+            $response = @file_get_contents($url, false, $ctx);
+            return $response !== false ? json_decode($response, true) : null;
         };
 
         // Ambil teks Arab + audio dalam 1 endpoint multi-edisi jika memungkinkan, atau endpoint terpisah
@@ -76,5 +81,71 @@ if (!function_exists('fetch_ayah_from_api')) {
         }
 
         return ['text' => '-', 'translation' => '-', 'audio' => ''];
+    }
+}
+
+if (!function_exists('ensure_linguazuban_schema')) {
+    /**
+     * Memastikan kolom-kolom baru tersedia di database produksi (idempotent).
+     */
+    function ensure_linguazuban_schema(mysqli $conn): void
+    {
+        if (!empty($_SESSION['schema_v2_checked'])) {
+            return;
+        }
+
+        $existing = [];
+        $res = $conn->query("
+            SELECT TABLE_NAME, COLUMN_NAME
+            FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE()
+              AND TABLE_NAME IN ('verbs', 'preposisi', 'masukan')
+        ");
+        if ($res) {
+            while ($r = $res->fetch_assoc()) {
+                $existing[$r['TABLE_NAME'] . '.' . $r['COLUMN_NAME']] = true;
+            }
+        }
+
+        $migrations = [
+            ['verbs', 'kata_plain', "ALTER TABLE verbs ADD COLUMN kata_plain VARCHAR(100) NULL AFTER kata"],
+            ['verbs', 'akar_kata', "ALTER TABLE verbs ADD COLUMN akar_kata VARCHAR(50) NULL AFTER arti"],
+            ['verbs', 'wazan', "ALTER TABLE verbs ADD COLUMN wazan VARCHAR(50) NULL AFTER akar_kata"],
+            ['verbs', 'madhi', "ALTER TABLE verbs ADD COLUMN madhi VARCHAR(100) NULL AFTER wazan"],
+            ['verbs', 'mudhari', "ALTER TABLE verbs ADD COLUMN mudhari VARCHAR(100) NULL AFTER madhi"],
+            ['verbs', 'mashdar', "ALTER TABLE verbs ADD COLUMN mashdar VARCHAR(100) NULL AFTER mudhari"],
+            ['preposisi', 'teks_ayat', "ALTER TABLE preposisi ADD COLUMN teks_ayat TEXT NULL AFTER arti_kalimat"],
+            ['preposisi', 'terjemahan_ayat', "ALTER TABLE preposisi ADD COLUMN terjemahan_ayat TEXT NULL AFTER teks_ayat"],
+            ['preposisi', 'audio_url', "ALTER TABLE preposisi ADD COLUMN audio_url VARCHAR(255) NULL AFTER terjemahan_ayat"],
+            ['masukan', 'status', "ALTER TABLE masukan ADD COLUMN status ENUM('baru','dibaca') NOT NULL DEFAULT 'baru' AFTER pesan"],
+        ];
+
+        foreach ($migrations as [$table, $col, $sql]) {
+            if (!isset($existing[$table . '.' . $col])) {
+                try {
+                    $conn->query($sql);
+                } catch (\Throwable $e) {
+                    error_log("Schema migration skip {$table}.{$col}: " . $e->getMessage());
+                }
+            }
+        }
+
+        // Backfill kata_plain jika masih ada yang NULL
+        try {
+            $resNull = $conn->query("SELECT id, kata FROM verbs WHERE kata_plain IS NULL OR kata_plain = ''");
+            if ($resNull && $resNull->num_rows > 0) {
+                $upd = $conn->prepare("UPDATE verbs SET kata_plain = ? WHERE id = ?");
+                while ($row = $resNull->fetch_assoc()) {
+                    $plain = normalisasi_arab($row['kata']);
+                    $upd->bind_param("si", $plain, $row['id']);
+                    $upd->execute();
+                }
+                $upd->close();
+            }
+        } catch (\Throwable $e) {
+            error_log("Backfill kata_plain skip: " . $e->getMessage());
+        }
+
+        $_SESSION['schema_v2_checked'] = true;
     }
 }

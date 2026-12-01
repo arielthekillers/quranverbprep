@@ -4,6 +4,8 @@ include "config/koneksi.php";
 include "config/url_helper.php";
 include "config/quran_helper.php";
 
+ensure_linguazuban_schema($conn);
+
 $page = $_GET['page'] ?? 'home';
 $loginError = '';
 

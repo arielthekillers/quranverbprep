@@ -29,10 +29,14 @@ while ($row = $resPrep->fetch_assoc()) {
             $row['teks_ayat'] = $apiData['text'];
             $row['terjemahan_ayat'] = $apiData['translation'];
             $row['audio_url'] = $apiData['audio'];
-            $updCache = $conn->prepare("UPDATE preposisi SET teks_ayat = ?, terjemahan_ayat = ?, audio_url = ? WHERE id = ?");
-            $updCache->bind_param("sssi", $row['teks_ayat'], $row['terjemahan_ayat'], $row['audio_url'], $row['id']);
-            $updCache->execute();
-            $updCache->close();
+            try {
+                $updCache = $conn->prepare("UPDATE preposisi SET teks_ayat = ?, terjemahan_ayat = ?, audio_url = ? WHERE id = ?");
+                $updCache->bind_param("sssi", $row['teks_ayat'], $row['terjemahan_ayat'], $row['audio_url'], $row['id']);
+                $updCache->execute();
+                $updCache->close();
+            } catch (\Throwable $e) {
+                error_log("Cache ayat skip: " . $e->getMessage());
+            }
         }
     }
     $preposisiRows[] = $row;
