@@ -1,0 +1,12 @@
+# Lindungi file sensitif & konfigurasi dari akses langsung
+<FilesMatch "^(\.env|\.git|Dockerfile|README\.md|.*\.zip|.*\.sql)$">
+    Require all denied
+</FilesMatch>
+
+Options -Indexes
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>

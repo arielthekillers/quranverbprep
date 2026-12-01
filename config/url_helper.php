@@ -4,8 +4,10 @@ if (!function_exists('base_url')) {
 
     function base_url($path = "")
     {
-        // Deteksi base URL secara dinamis (mendukung domain produksi & proxy HTTPS)
-        if (!empty($_SERVER['HTTP_HOST'])) {
+        $appUrl = getenv('APP_URL');
+        if ($appUrl !== false && trim($appUrl) !== '') {
+            $base = rtrim(trim($appUrl), '/') . '/';
+        } elseif (!empty($_SERVER['HTTP_HOST'])) {
             $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
                 || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443)
                 || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
