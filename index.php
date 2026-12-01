@@ -43,6 +43,48 @@ if ($page === 'login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $loginError = 'Login gagal — periksa username/password.';
     }
 }
+
+// SEO & Open Graph dinamis per halaman
+$siteUrl = rtrim(base_url(), '/');
+$seoTitle = "Linguazuban — Kamus Kata Kerja Arab dalam Al-Qur'an";
+$seoDesc  = "Kamus digital kata kerja Arab (fi'il) berpreposisi dan tidak berpreposisi dalam Al-Qur'an, lengkap dengan perubahan makna, akar kata, contoh ayat, dan audio murottal.";
+$canonicalUrl = $siteUrl . '/';
+$ogType = 'website';
+
+if ($page === 'kata-kerja-berpreposisi') {
+    $seoTitle = "Kata Kerja Berpreposisi — Linguazuban";
+    $seoDesc  = "Telusuri daftar kata kerja Arab berpreposisi (huruf jar) dalam Al-Qur'an berdasarkan surah, huruf awal, atau kata kunci.";
+    $canonicalUrl = $siteUrl . '/?page=kata-kerja-berpreposisi';
+} elseif ($page === 'kata-kerja-tidak-berpreposisi') {
+    $seoTitle = "Kata Kerja Tidak Berpreposisi — Linguazuban";
+    $seoDesc  = "Telusuri daftar kata kerja Arab tanpa preposisi dalam Al-Qur'an lengkap dengan surah dan ayat kemunculannya.";
+    $canonicalUrl = $siteUrl . '/?page=kata-kerja-tidak-berpreposisi';
+} elseif ($page === 'tentang') {
+    $seoTitle = "Tentang Pembuat — Linguazuban";
+    $seoDesc  = "Biografi singkat Hasanuddin Tosimpak, pengembang kamus kata kerja Arab dalam Al-Qur'an Linguazuban.";
+    $canonicalUrl = $siteUrl . '/?page=tentang';
+} elseif ($page === 'kirim-masukan') {
+    $seoTitle = "Kirim Masukan — Linguazuban";
+    $seoDesc  = "Kirim saran, kritik, atau masukan untuk pengembangan kamus Linguazuban.";
+    $canonicalUrl = $siteUrl . '/?page=kirim-masukan';
+} elseif ($page === 'detail' && !empty($_GET['id'])) {
+    $detailId = (int)$_GET['id'];
+    $stmtSeo = $conn->prepare("SELECT kata, arti, akar_kata FROM verbs WHERE id = ?");
+    $stmtSeo->bind_param("i", $detailId);
+    $stmtSeo->execute();
+    $seoVerb = $stmtSeo->get_result()->fetch_assoc();
+    $stmtSeo->close();
+    if ($seoVerb) {
+        $seoTitle = $seoVerb['kata'] . " (" . $seoVerb['arti'] . ") — Linguazuban";
+        $akarInfo = !empty($seoVerb['akar_kata']) ? " Akar kata: " . $seoVerb['akar_kata'] . "." : "";
+        $seoDesc  = "Makna, pasangan preposisi, contoh ayat Al-Qur'an, dan audio untuk kata kerja " . $seoVerb['kata'] . " (" . $seoVerb['arti'] . ")." . $akarInfo;
+        $canonicalUrl = $siteUrl . '/?page=detail&id=' . $detailId;
+        $ogType = 'article';
+    }
+}
+
+$ogImage = $siteUrl . '/img/og-image.jpg';
+$faviconUrl = $siteUrl . '/img/favicon.jpg';
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -50,7 +92,28 @@ if ($page === 'login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Linguazuban — Kamus Kata Kerja Arab dalam Al-Qur'an</title>
+    <title><?= htmlspecialchars($seoTitle, ENT_QUOTES, 'UTF-8') ?></title>
+    <meta name="description" content="<?= htmlspecialchars($seoDesc, ENT_QUOTES, 'UTF-8') ?>">
+    <meta name="robots" content="<?= in_array($page, ['login', 'add', 'edit', 'daftar-masukan'], true) ? 'noindex, nofollow' : 'index, follow' ?>">
+    <link rel="canonical" href="<?= htmlspecialchars($canonicalUrl, ENT_QUOTES, 'UTF-8') ?>">
+    <link rel="icon" type="image/jpeg" href="<?= htmlspecialchars($faviconUrl, ENT_QUOTES, 'UTF-8') ?>">
+
+    <!-- Open Graph (WhatsApp, Facebook, Telegram, LinkedIn) -->
+    <meta property="og:type" content="<?= $ogType ?>">
+    <meta property="og:site_name" content="Linguazuban">
+    <meta property="og:locale" content="id_ID">
+    <meta property="og:title" content="<?= htmlspecialchars($seoTitle, ENT_QUOTES, 'UTF-8') ?>">
+    <meta property="og:description" content="<?= htmlspecialchars($seoDesc, ENT_QUOTES, 'UTF-8') ?>">
+    <meta property="og:url" content="<?= htmlspecialchars($canonicalUrl, ENT_QUOTES, 'UTF-8') ?>">
+    <meta property="og:image" content="<?= htmlspecialchars($ogImage, ENT_QUOTES, 'UTF-8') ?>">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="<?= htmlspecialchars($seoTitle, ENT_QUOTES, 'UTF-8') ?>">
+    <meta name="twitter:description" content="<?= htmlspecialchars($seoDesc, ENT_QUOTES, 'UTF-8') ?>">
+    <meta name="twitter:image" content="<?= htmlspecialchars($ogImage, ENT_QUOTES, 'UTF-8') ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Scheherazade+New:wght@400;700&display=swap" rel="stylesheet">

@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /config/
+Disallow: /query/
+Disallow: /pages/
+
+Sitemap: https://linguazuban.com/sitemap.php
